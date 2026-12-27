@@ -8,8 +8,8 @@ import { CodeEditor } from './night/CodeEditor'
 import { ReelOverlay } from './night/Reel'
 import AdminPanel from './admin/AdminPanel'
 
-// ?q=low | medium | high (default high). Lower it on laptops with integrated graphics.
-const quality = new URLSearchParams(window.location.search).get('q') || 'high'
+// ?q=low | medium | high (default high on desktop, medium on mobile for fast smooth loading).
+const quality = new URLSearchParams(window.location.search).get('q') || (window.innerWidth < 768 ? 'medium' : 'high')
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin')
 
 function ReadySignal({ onReady }) {
@@ -30,7 +30,7 @@ export default function App() {
         <Canvas
           frameloop={REEL ? 'never' : 'always'}
           shadows
-          dpr={[1, quality === 'low' ? 1.25 : 1.75]}
+          dpr={[1, quality === 'low' ? 1.15 : 1.5]}
           gl={{ preserveDrawingBuffer: REEL, antialias: false, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
           camera={{ fov: CODE ? 48 : 55, near: 0.05, far: 2000, position: [26, 46, 118] }}
         >

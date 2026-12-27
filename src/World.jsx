@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette, DepthOfField } from '@react-three/postprocessing'
-import { useRef } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Terrain, Grass, SpriteFlowers, LeafSprites, SpriteScale, Sky, Clouds, SUN, FOG } from './world/Landscape'
 import { Pollen, DriftingPetals, LightRays } from './world/Atmosphere'
 import Flowers from './flowers/Flowers'
@@ -19,7 +19,7 @@ import DayNightFlowers from './night/DayNightFlowers'
 import RealGrass from './night/RealGrass'
 import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
 import CustomFloralDisplay from './garden/CustomFloralDisplay'
-import { getCustomConfig } from './garden/customConfig'
+import { fetchCloudConfig, getCustomConfig } from './garden/customConfig'
 import * as THREE from 'three'
 
 const QUALITY = {
@@ -63,7 +63,14 @@ function Sun({ mapSize }) {
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
 export default function World({ quality = 'high' }) {
-  const customConfig = getCustomConfig()
+  const [customConfig, setCustomConfig] = useState(() => getCustomConfig())
+  useEffect(() => {
+    let alive = true
+    fetchCloudConfig().then((cloud) => {
+      if (alive && cloud) setCustomConfig(cloud)
+    })
+    return () => { alive = false }
+  }, [])
   const q = QUALITY[quality] || QUALITY.high
   return (
     <>
@@ -81,7 +88,9 @@ export default function World({ quality = 'high' }) {
       <SpriteFlowers count={q.sprites} />
       {/* hand-built 3D species are now a supporting cast; the photo library leads */}
       {!REEL && <Flowers density={q.flowers * 0.5} />}
-      <PhotoFlowers quality={quality} />
+      <Suspense fallback={null}>
+        <PhotoFlowers quality={quality} />
+      </Suspense>
       {!REEL && <Rabbits />}
       {!location.search.includes('nob') && <Butterflies count={q.butterflies} />}
       <Pollen />
@@ -89,11 +98,13 @@ export default function World({ quality = 'high' }) {
       <LightRays />
       {customConfig && <CustomFloralDisplay config={customConfig} />}
       {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
-      {(REEL || customConfig) && <DayNightFlowers count={customConfig ? 3200 : undefined} from={customConfig ? 0.0 : undefined} to={customConfig ? 0.45 : undefined} />}
-      <NightFlowers count={customConfig ? 2600 : undefined} from={customConfig ? 0.0 : undefined} to={customConfig ? 0.45 : undefined} />
+      <Suspense fallback={null}>
+        {(REEL || customConfig) && <DayNightFlowers count={customConfig ? 2600 : undefined} from={customConfig ? 0.0 : undefined} to={customConfig ? 0.45 : undefined} />}
+        <NightFlowers count={customConfig ? 2200 : undefined} from={customConfig ? 0.0 : undefined} to={customConfig ? 0.45 : undefined} />
+      </Suspense>
       <Fireflies />
       {REEL && <FireflyHearts />}
-      {FX && <EffectComposer multisampling={4}>
+      {FX && <EffectComposer multisampling={0}>
         {q.dof ? <DepthOfField worldFocusDistance={4.5} worldFocusRange={9} bokehScale={2.2} /> : <></>}
         <NightGrade />
         <Bloom mipmapBlur luminanceThreshold={0.82} luminanceSmoothing={0.25} intensity={0.45} radius={0.65} />

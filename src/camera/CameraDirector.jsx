@@ -33,7 +33,7 @@ export default function CameraDirector() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     if (q.has('p')) { s.intro = 1; s.p = s.pT = Number(q.get('p')); useValley.getState().set({ started: true }); return }
-    const tw = gsap.to(s, { intro: 1, duration: 8, ease: 'power2.inOut', delay: 0.5, onComplete: () => useValley.getState().set({ started: true }) })
+    const tw = gsap.to(s, { intro: 1, duration: 4.5, ease: 'power2.inOut', delay: 0.2, onComplete: () => useValley.getState().set({ started: true }) })
     return () => tw.kill()
   }, [])
 

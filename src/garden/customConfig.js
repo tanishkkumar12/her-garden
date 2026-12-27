@@ -36,6 +36,45 @@ export function clearCustomConfig() {
   localStorage.setItem(STORAGE_KEY, 'off')
 }
 
+export async function fetchCloudConfig() {
+  try {
+    const res = await fetch(`/api/config?t=${Date.now()}`, { cache: 'no-store' })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (data?.localOnly) return null
+    if (data?.config && (data.config.text || (Array.isArray(data.config.images) && data.config.images.length > 0))) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.config))
+      return data.config
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export async function saveCloudConfig(config) {
+  const payload = saveCustomConfig(config)
+  try {
+    await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    // Local dev without Vercel API falls back to localStorage silently
+  }
+  return payload
+}
+
+export async function clearCloudConfig() {
+  clearCustomConfig()
+  try {
+    await fetch('/api/config', { method: 'DELETE' })
+  } catch {
+    // Ignore in local dev
+  }
+}
+
 /** Resize any Image / File / Blob to a compact PNG Data URL (max 240px) for localStorage */
 export function imageElementToDataUrl(img, maxDim = 240) {
   const w = img.naturalWidth || img.width || 240

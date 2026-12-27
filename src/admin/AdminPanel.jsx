@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  clearCustomConfig,
+  clearCloudConfig,
+  fetchCloudConfig,
   fileToDataUrl,
   getCustomConfig,
   makePresetDataUrl,
-  saveCustomConfig,
+  saveCloudConfig,
   urlToDataUrl,
 } from '../garden/customConfig'
 
@@ -41,6 +42,16 @@ export default function AdminPanel() {
       setError(e.message || 'Could not load image(s)')
     }
   }
+
+  useEffect(() => {
+    fetchCloudConfig().then((cloud) => {
+      if (cloud) {
+        if (cloud.text !== undefined) setText(cloud.text || '')
+        if (Array.isArray(cloud.images)) setImages(cloud.images)
+        if (cloud.density) setDensity(cloud.density)
+      }
+    })
+  }, [])
 
   useEffect(() => {
     const onPaste = (e) => {
@@ -103,14 +114,15 @@ export default function AdminPanel() {
     }
   }
 
-  const handleSave = (openMain = true) => {
+  const handleSave = async (openMain = true) => {
     setError('')
     if (!text.trim() && images.length === 0) {
       setError('Please enter text or upload/choose at least one image before saving.')
       return
     }
     try {
-      saveCustomConfig({ text, images, density })
+      setStatus('Saving to cloud & browser...')
+      await saveCloudConfig({ text, images, density })
       setStatus('Saved! Redirecting to main page...')
       if (openMain) window.location.href = '/'
     } catch {
@@ -118,8 +130,8 @@ export default function AdminPanel() {
     }
   }
 
-  const handleReset = () => {
-    clearCustomConfig()
+  const handleReset = async () => {
+    await clearCloudConfig()
     setText('')
     setImages([])
     setImageUrl('')
