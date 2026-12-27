@@ -5,21 +5,27 @@ export function getCustomConfig() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw === 'off') return null
     if (raw === null) {
-      return { text: 'for you', imageDataUrl: makePresetDataUrl('heart'), density: 42000 }
+      return { text: 'for you', images: [makePresetDataUrl('heart')], density: 36000 }
     }
     const parsed = JSON.parse(raw)
-    if (!parsed || (!parsed.text && !parsed.imageDataUrl)) return null
-    return parsed
+    const imgs = Array.isArray(parsed?.images)
+      ? parsed.images.filter(Boolean)
+      : (parsed?.imageDataUrl ? [parsed.imageDataUrl] : [])
+    if (!parsed || (!parsed.text && imgs.length === 0)) return null
+    return { ...parsed, images: imgs }
   } catch {
     return null
   }
 }
 
 export function saveCustomConfig(config) {
+  const imgs = Array.isArray(config.images)
+    ? config.images.filter(Boolean)
+    : (config.imageDataUrl ? [config.imageDataUrl] : [])
   const payload = {
     text: (config.text || '').trim(),
-    imageDataUrl: config.imageDataUrl || '',
-    density: Number(config.density) || 4500,
+    images: imgs,
+    density: Number(config.density) || 36000,
     updatedAt: Date.now(),
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
@@ -46,7 +52,7 @@ export function imageElementToDataUrl(img, maxDim = 240) {
   return c.toDataURL('image/png')
 }
 
-export function fileToDataUrl(file, maxDim = 240) {
+export function fileToDataUrl(file, maxDim = 180) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('Failed to read file'))
@@ -60,7 +66,7 @@ export function fileToDataUrl(file, maxDim = 240) {
   })
 }
 
-export function urlToDataUrl(url, maxDim = 240) {
+export function urlToDataUrl(url, maxDim = 180) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'

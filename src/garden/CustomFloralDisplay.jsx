@@ -110,11 +110,9 @@ function createFlowerAndLeafAtlas() {
   return tex
 }
 
-/**
- * Full-HD aspect-preserving 3D sampler (up to 260x260 grid)
- */
-function sampleImageFullHD(imgEl, targetBudget, yCenter, maxWorldSpan, rng) {
-  const MAX_S = 130
+/** Fast, aspect-preserving 3D sampler placed at (xOffset, yCenter) */
+function sampleImage3D(imgEl, targetBudget, xOffset, yCenter, maxWorldSpan, rng) {
+  const MAX_S = 100
   const iw = imgEl.naturalWidth || imgEl.width || MAX_S
   const ih = imgEl.naturalHeight || imgEl.height || MAX_S
   const fit = MAX_S / Math.max(iw, ih)
@@ -138,7 +136,7 @@ function sampleImageFullHD(imgEl, targetBudget, yCenter, maxWorldSpan, rng) {
       const idx = (y * cw + x) * 4
       if (data[idx + 3] > 28) {
         raw.push({
-          x: (x / cw - 0.5) * worldW,
+          x: (x / cw - 0.5) * worldW + xOffset,
           y: -(y / ch - 0.5) * worldH + yCenter,
           r: data[idx] / 255,
           g: data[idx + 1] / 255,
@@ -168,9 +166,9 @@ function sampleImageFullHD(imgEl, targetBudget, yCenter, maxWorldSpan, rng) {
 
     const radial = Math.max(0, 1 - (p.nx * p.nx + p.ny * p.ny) * 0.45)
     const side = rng() < 0.5 ? 1 : -1
-    const depth = side * (0.12 + 0.35 * radial + 0.22 * lum) + (rng() - 0.5) * 0.05
+    const depth = side * (0.4 + 1.1 * radial + 0.7 * lum) + (rng() - 0.5) * 0.15
 
-    const baseScale = Math.max(0.055, cellSize * Math.sqrt(step) * 2.1)
+    const baseScale = Math.max(0.28, cellSize * Math.sqrt(step) * 2.0)
     pts.push({
       x: p.x + (rng() - 0.5) * cellSize * 0.35,
       y: p.y + (rng() - 0.5) * cellSize * 0.35,
@@ -185,7 +183,7 @@ function sampleImageFullHD(imgEl, targetBudget, yCenter, maxWorldSpan, rng) {
 
 const TEXT_PALETTE = ['#ffffff', '#fff6d6', '#ff3b7f', '#ff85b3', '#ffd166']
 
-function sampleTextFullHD(text, count, yCenter, worldWidth, rng) {
+function sampleText3D(text, count, yCenter, worldWidth, rng) {
   const clean = (text || '').trim()
   if (!clean) return []
 
@@ -211,8 +209,8 @@ function sampleTextFullHD(text, count, yCenter, worldWidth, rng) {
 
   const { data } = g.getImageData(0, 0, W, H)
   const candidates = []
-  for (let y = 0; y < H; y += 2) {
-    for (let x = 0; x < W; x += 2) {
+  for (let y = 0; y < H; y += 3) {
+    for (let x = 0; x < W; x += 3) {
       if (data[(y * W + x) * 4 + 3] > 95) {
         candidates.push({
           x: (x / W - 0.5) * worldWidth,
@@ -232,84 +230,112 @@ function sampleTextFullHD(text, count, yCenter, worldWidth, rng) {
       ? new THREE.Color('#3aa643').lerp(new THREE.Color('#6cd466'), rng() * 0.4)
       : new THREE.Color(TEXT_PALETTE[Math.floor(rng() * TEXT_PALETTE.length)])
     out.push({
-      x: p.x + (rng() - 0.5) * 0.012,
-      y: p.y + (rng() - 0.5) * 0.012,
-      z: (rng() - 0.5) * 0.22,
+      x: p.x + (rng() - 0.5) * 0.05,
+      y: p.y + (rng() - 0.5) * 0.05,
+      z: (rng() - 0.5) * 0.85,
       col,
       tile,
-      scale: isLeaf ? 0.042 + rng() * 0.018 : 0.05 + rng() * 0.025,
+      scale: isLeaf ? 0.22 + rng() * 0.08 : 0.28 + rng() * 0.12,
     })
   }
   return out
 }
 
 /**
- * Tornado erupts FROM the meadow flowers, gradually turns the valley into moonlit night,
- * softly glows the petals, and locks into a razor-sharp Full-HD 3D image + text.
+ * Giant 10x scale 3D floral monument:
+ * - Multiple uploaded images arranged symmetrically starting from the middle (x = 0)
+ * - Text centered in the middle below the images
+ * - Meadow-erupting tornado -> Full-HD glowing flowers & leaves
  */
 export default function CustomFloralDisplay({ config }) {
   const { scene } = useThree()
-  const [loadedImg, setLoadedImg] = useState(null)
+  const [loadedImgs, setLoadedImgs] = useState([])
   const atlas = useMemo(() => createFlowerAndLeafAtlas(), [])
   const startRef = useRef(performance.now())
-  const meshRef = useRef()
 
+  // 32m ahead along the path, towering in the sky so 10x-bigger images & text fit cleanly in the middle
   const anchor = useMemo(() => {
     const pStart = PATH.getPointAt(0)
     const pAhead = PATH.getPointAt(0.035)
     const dir = pAhead.clone().sub(pStart).setY(0).normalize()
-    const tx = pStart.x + dir.x * 7.5
-    const tz = pStart.z + dir.z * 7.5
-    const y = heightAt(pStart.x, pStart.z) + 2.55
+    const tx = pStart.x + dir.x * 32.0
+    const tz = pStart.z + dir.z * 32.0
+    const y = heightAt(pStart.x, pStart.z) + 10.5
     const yaw = Math.atan2(pStart.x - tx, pStart.z - tz)
     return { pos: [tx, y, tz], rotY: yaw }
   }, [])
 
+  const imageUrls = useMemo(() => {
+    if (Array.isArray(config?.images) && config.images.length > 0) return config.images
+    if (config?.imageDataUrl) return [config.imageDataUrl]
+    return []
+  }, [config?.images, config?.imageDataUrl])
+
   useEffect(() => {
     startRef.current = performance.now()
-    if (!config?.imageDataUrl) {
-      setLoadedImg(null)
+    if (imageUrls.length === 0) {
+      setLoadedImgs([])
       return
     }
     let alive = true
-    const img = new Image()
-    img.onload = () => { if (alive) setLoadedImg(img) }
-    img.onerror = () => { if (alive) setLoadedImg(null) }
-    img.src = config.imageDataUrl
+    Promise.all(
+      imageUrls.map(
+        (src) =>
+          new Promise((resolve) => {
+            const img = new Image()
+            img.onload = () => resolve(img)
+            img.onerror = () => resolve(null)
+            img.src = src
+          }),
+      ),
+    ).then((imgs) => {
+      if (alive) setLoadedImgs(imgs.filter(Boolean))
+    })
     return () => { alive = false }
-  }, [config?.imageDataUrl, config?.text, config?.density])
+  }, [imageUrls, config?.text, config?.density])
 
   const mesh = useMemo(() => {
-    if (config?.imageDataUrl && !loadedImg) return null
+    if (imageUrls.length > 0 && loadedImgs.length === 0) return null
     let s = 2026
     const rng = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646 }
 
-    const rawDensity = Number(config?.density) || 42000
-    const total = Math.max(24000, Math.min(60000, rawDensity < 16000 ? rawDensity * 4 : rawDensity))
-    const hasImg = Boolean(loadedImg)
+    const rawDensity = Number(config?.density) || 36000
+    const total = Math.max(20000, Math.min(56000, rawDensity < 16000 ? rawDensity * 4 : rawDensity))
+    const hasImgs = loadedImgs.length > 0
     const hasText = Boolean(config?.text && config.text.trim())
 
-    let imgCount = 0
-    let textCount = 0
-    if (hasImg && hasText) {
-      imgCount = Math.round(total * 0.76)
-      textCount = total - imgCount
-    } else if (hasImg) {
-      imgCount = total
-    } else if (hasText) {
-      textCount = total
+    let allImgPts = []
+    let minImgY = 0
+
+    if (hasImgs) {
+      const imgBudgetTotal = hasText ? Math.round(total * 0.76) : total
+      const perImgBudget = Math.max(2500, Math.floor(imgBudgetTotal / loadedImgs.length))
+      const count = loadedImgs.length
+      const cols = Math.min(count, 3)
+      const rows = Math.ceil(count / cols)
+      // 10x bigger scale: 17m for single image, 12m-14m per image when multiple
+      const span = count === 1 ? (hasText ? 16.5 : 19.5) : count === 2 ? 13.5 : 11.5
+      const gapX = span * 1.15
+      const gapY = span * 1.12
+
+      loadedImgs.forEach((imgEl, idx) => {
+        const row = Math.floor(idx / cols)
+        const col = idx % cols
+        const itemsInRow = row === rows - 1 ? count - row * cols : cols
+        // Centered symmetrically around middle (x = 0)
+        const xOff = (col - (itemsInRow - 1) * 0.5) * gapX
+        const yOff = ((rows - 1) * 0.5 - row) * gapY + (hasText ? 2.2 : 0.0)
+        const res = sampleImage3D(imgEl, perImgBudget, xOff, yOff, span, rng)
+        allImgPts.push(...res.pts)
+        minImgY = Math.min(minImgY, yOff - res.worldH * 0.5)
+      })
     }
 
-    const imgRes = hasImg
-      ? sampleImageFullHD(loadedImg, imgCount, hasText ? 0.45 : 0.0, hasText ? 2.6 : 3.2, rng)
-      : { pts: [], worldH: 0 }
+    const textCount = hasText ? (hasImgs ? Math.round(total * 0.24) : total) : 0
+    const textY = hasImgs ? minImgY - 3.6 : 0.0
+    const textPts = hasText ? sampleText3D(config.text, textCount, textY, hasImgs ? 26.0 : 30.0, rng) : []
 
-    const textY = hasImg ? (0.45 - imgRes.worldH * 0.5 - 0.45) : 0.0
-    const textPts = hasText
-      ? sampleTextFullHD(config.text, textCount, textY, hasImg ? 5.2 : 6.0, rng)
-      : []
-
-    const pts = [...imgRes.pts, ...textPts]
+    const pts = [...allImgPts, ...textPts]
     const n = pts.length
     if (n === 0) return null
 
@@ -329,10 +355,11 @@ export default function CustomFloralDisplay({ config }) {
       aTarget[i * 3 + 1] = p.y
       aTarget[i * 3 + 2] = p.z
 
+      // Spawn across the meadow flower bed below
       const groundAngle = rng() * Math.PI * 2
-      const groundDist = 1.0 + rng() * 11.0
+      const groundDist = 2.0 + rng() * 24.0
       aOrigin[i * 3] = Math.cos(groundAngle) * groundDist
-      aOrigin[i * 3 + 1] = -2.35 + (rng() - 0.5) * 0.35
+      aOrigin[i * 3 + 1] = -10.5 + (rng() - 0.5) * 0.8
       aOrigin[i * 3 + 2] = Math.sin(groundAngle) * groundDist
 
       aCol[i * 3] = p.col.r
@@ -342,7 +369,7 @@ export default function CustomFloralDisplay({ config }) {
       aMeta[i * 4] = p.tile
       aMeta[i * 4 + 1] = p.scale
       aMeta[i * 4 + 2] = rng()
-      aMeta[i * 4 + 3] = 2.0 + rng() * 8.5
+      aMeta[i * 4 + 3] = 5.0 + rng() * 16.0
     }
 
     g.setAttribute('aTarget', new THREE.InstancedBufferAttribute(aTarget, 3))
@@ -389,13 +416,13 @@ export default function CustomFloralDisplay({ config }) {
           float swirlR = funnelR * lift * (0.4 + 0.6 * settle);
           base.x += cos(spinAngle) * swirlR;
           base.z += sin(spinAngle) * swirlR;
-          base.y += lift * (1.2 + seed * 2.4);
+          base.y += lift * (3.0 + seed * 6.0);
 
-          base.x += sin(uTime * 1.4 + seed * 18.0) * (0.003 + 0.08 * lift);
-          base.y += cos(uTime * 1.2 + seed * 15.0) * (0.003 + 0.08 * lift);
+          base.x += sin(uTime * 1.4 + seed * 18.0) * (0.015 + 0.25 * lift);
+          base.y += cos(uTime * 1.2 + seed * 15.0) * (0.015 + 0.25 * lift);
 
           float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + seed * 24.0);
-          vGlow = 1.0 + uNight * (1.15 + 0.25 * pulse) + 0.25 * lift;
+          vGlow = 1.0 + uNight * (1.2 + 0.25 * pulse) + 0.25 * lift;
           vCol = aCol;
 
           float sc = aMeta.y * (0.85 + 0.15 * settle + 1.15 * lift);
@@ -422,13 +449,13 @@ export default function CustomFloralDisplay({ config }) {
     const m = new THREE.Mesh(g, material)
     m.frustumCulled = false
     return m
-  }, [atlas, loadedImg, config?.text, config?.density])
+  }, [atlas, loadedImgs, imageUrls.length, config?.text, config?.density])
 
   useFrame((_, dt) => {
     const elapsed = (performance.now() - startRef.current) / 1000
     if (mesh) {
       mesh.material.uniforms.uTime.value += dt
-      mesh.material.uniforms.uStorm.value = Math.min(1, Math.max(0, (elapsed - 1.2) / 6.0))
+      mesh.material.uniforms.uStorm.value = Math.min(1, Math.max(0, (elapsed - 1.0) / 5.5))
     }
     if (!REEL) {
       applyTime(Math.min(17.5, elapsed * 1.15), scene)

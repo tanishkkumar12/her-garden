@@ -18,43 +18,44 @@ const PRESETS = [
 export default function AdminPanel() {
   const existing = getCustomConfig()
   const [text, setText] = useState(existing?.text || '')
-  const [imageDataUrl, setImageDataUrl] = useState(existing?.imageDataUrl || '')
-  const [density, setDensity] = useState(existing?.density && existing.density >= 24000 ? existing.density : 42000)
-  const [uploadTab, setUploadTab] = useState('file') // 'file' | 'url' | 'paste' | 'preset'
+  const [images, setImages] = useState(existing?.images || [])
+  const [density, setDensity] = useState(existing?.density && existing.density >= 24000 ? existing.density : 36000)
+  const [uploadTab, setUploadTab] = useState('file')
   const [imageUrl, setImageUrl] = useState('')
   const [dragging, setDragging] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const fileRef = useRef(null)
 
-  const handleFile = async (file) => {
-    if (!file) return
+  const handleFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'))
+    if (files.length === 0) return
     setError('')
-    setStatus('Processing image...')
+    setStatus(`Processing ${files.length} image(s)...`)
     try {
-      const dataUrl = await fileToDataUrl(file)
-      setImageDataUrl(dataUrl)
-      setStatus(`Loaded "${file.name}"`)
+      const urls = await Promise.all(files.map((f) => fileToDataUrl(f)))
+      setImages((prev) => [...prev, ...urls])
+      setStatus(`Added ${urls.length} image(s)!`)
     } catch (e) {
       setStatus('')
-      setError(e.message || 'Could not load file')
+      setError(e.message || 'Could not load image(s)')
     }
   }
 
-  // Global Ctrl+V paste support inside Admin Panel
   useEffect(() => {
     const onPaste = (e) => {
       const items = e.clipboardData?.items
       if (!items) return
+      const pasted = []
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile()
-          if (file) {
-            e.preventDefault()
-            handleFile(file)
-            return
-          }
+          if (file) pasted.push(file)
         }
+      }
+      if (pasted.length > 0) {
+        e.preventDefault()
+        handleFiles(pasted)
       }
     }
     window.addEventListener('paste', onPaste)
@@ -67,8 +68,9 @@ export default function AdminPanel() {
     setStatus('Fetching image URL...')
     try {
       const dataUrl = await urlToDataUrl(imageUrl.trim())
-      setImageDataUrl(dataUrl)
-      setStatus('Loaded image from URL')
+      setImages((prev) => [...prev, dataUrl])
+      setImageUrl('')
+      setStatus('Added image from URL!')
     } catch (e) {
       setStatus('')
       setError(e.message)
@@ -83,13 +85,17 @@ export default function AdminPanel() {
         return
       }
       const items = await navigator.clipboard.read()
+      const files = []
       for (const item of items) {
         const imgType = item.types.find((t) => t.startsWith('image/'))
         if (imgType) {
           const blob = await item.getType(imgType)
-          await handleFile(new File([blob], 'pasted-image.png', { type: imgType }))
-          return
+          files.push(new File([blob], 'pasted-image.png', { type: imgType }))
         }
+      }
+      if (files.length > 0) {
+        await handleFiles(files)
+        return
       }
       setError('No image found in clipboard. Copy an image first or use Ctrl+V.')
     } catch {
@@ -99,23 +105,25 @@ export default function AdminPanel() {
 
   const handleSave = (openMain = true) => {
     setError('')
-    if (!text.trim() && !imageDataUrl) {
-      setError('Please enter text or upload/choose an image before saving.')
+    if (!text.trim() && images.length === 0) {
+      setError('Please enter text or upload/choose at least one image before saving.')
       return
     }
-    saveCustomConfig({ text, imageDataUrl, density })
-    setStatus('Saved! Redirecting to main page...')
-    if (openMain) {
-      window.location.href = '/'
+    try {
+      saveCustomConfig({ text, images, density })
+      setStatus('Saved! Redirecting to main page...')
+      if (openMain) window.location.href = '/'
+    } catch {
+      setError('Storage full — try removing a couple of images or using smaller files.')
     }
   }
 
   const handleReset = () => {
     clearCustomConfig()
     setText('')
-    setImageDataUrl('')
+    setImages([])
     setImageUrl('')
-    setDensity(4500)
+    setDensity(36000)
     setError('')
     setStatus('Reset to original Bloom Valley.')
   }
@@ -127,8 +135,8 @@ export default function AdminPanel() {
           <div>
             <h1 style={S.title}>Her Garden — Admin Panel</h1>
             <p style={S.sub}>
-              Jo bhi image aur text aap yahan save karenge, main page par woh{' '}
-              <strong style={{ color: '#ff9ebb' }}>sirf 3D flowers se design</strong> hokar dikhega (raw image nahi).
+              Multiple images aur text add karein — main page par sab kuch{' '}
+              <strong style={{ color: '#ff9ebb' }}>sirf glowing 3D flowers se</strong> middle mein design hoga.
             </p>
           </div>
           <a href="/" style={S.backBtn}>← Main Page</a>
@@ -136,7 +144,7 @@ export default function AdminPanel() {
 
         {/* 1. Custom Text */}
         <section style={S.section}>
-          <label style={S.label} htmlFor="floral-text">1. Floral Text (flowers se likha jayega)</label>
+          <label style={S.label} htmlFor="floral-text">1. Floral Text (middle mein flowers se likha jayega)</label>
           <textarea
             id="floral-text"
             rows={2}
@@ -149,10 +157,10 @@ export default function AdminPanel() {
 
         {/* 2. Multiple Image Upload Options */}
         <section style={S.section}>
-          <div style={S.label}>2. Image Upload Options (flowers se design hogi)</div>
+          <div style={S.label}>2. Multiple Image Upload Options (saari images middle se flowers se banengi)</div>
           <div style={S.tabs}>
             {[
-              ['file', 'Upload / Drag & Drop'],
+              ['file', 'Upload / Drag & Drop (Multiple)'],
               ['url', 'Image URL'],
               ['paste', 'Paste (Ctrl+V)'],
               ['preset', 'Quick Presets'],
@@ -175,7 +183,7 @@ export default function AdminPanel() {
               onDrop={(e) => {
                 e.preventDefault()
                 setDragging(false)
-                handleFile(e.dataTransfer.files?.[0])
+                handleFiles(e.dataTransfer.files)
               }}
               onClick={() => fileRef.current?.click()}
               style={{ ...S.dropzone, ...(dragging ? S.dropzoneActive : {}) }}
@@ -184,14 +192,15 @@ export default function AdminPanel() {
                 ref={fileRef}
                 type="file"
                 accept="image/*"
+                multiple
                 style={{ display: 'none' }}
-                onChange={(e) => handleFile(e.target.files?.[0])}
+                onChange={(e) => handleFiles(e.target.files)}
               />
               <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>
-                Click to choose an image or drag &amp; drop here
+                Click to select 1 or more images, or drag &amp; drop here
               </div>
               <div style={{ fontSize: 12, color: '#9aa0b8', marginTop: 4 }}>
-                PNG, JPG, WEBP, SVG supported
+                Multiple PNG, JPG, WEBP, SVG supported
               </div>
             </div>
           )}
@@ -206,7 +215,7 @@ export default function AdminPanel() {
                 style={S.input}
               />
               <button type="button" onClick={handleLoadUrl} style={S.secondaryBtn}>
-                Load URL
+                Add URL
               </button>
             </div>
           )}
@@ -214,7 +223,7 @@ export default function AdminPanel() {
           {uploadTab === 'paste' && (
             <div style={S.pasteBox}>
               <p style={{ margin: '0 0 10px', fontSize: 13, color: '#c4c9dc' }}>
-                Kisi bhi image ko copy karein aur keyboard par <strong>Ctrl+V</strong> dabayein, ya neeche button click karein:
+                Kisi bhi image ko copy karein aur keyboard par <strong>Ctrl+V</strong> dabayein (multiple images ek-ek karke add hongi):
               </p>
               <button type="button" onClick={handleClipboardButton} style={S.secondaryBtn}>
                 Paste Image from Clipboard
@@ -229,36 +238,47 @@ export default function AdminPanel() {
                   key={p.id}
                   type="button"
                   onClick={() => {
-                    setImageDataUrl(makePresetDataUrl(p.id))
+                    setImages((prev) => [...prev, makePresetDataUrl(p.id)])
                     setError('')
-                    setStatus(`Selected "${p.label}" preset`)
+                    setStatus(`Added "${p.label}" preset`)
                   }}
                   style={S.presetBtn}
                 >
-                  {p.label}
+                  + {p.label}
                 </button>
               ))}
             </div>
           )}
 
-          {imageDataUrl && (
-            <div style={S.previewRow}>
-              <img src={imageDataUrl} alt="Uploaded source preview" style={S.thumb} />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#e6e8f2' }}>
-                  Source image ready
-                </div>
-                <div style={{ fontSize: 12, color: '#8f96b0', marginTop: 2 }}>
-                  Main page par yeh image seedhe nahi, balki flowers ke mosaic se banegi.
-                </div>
+          {images.length > 0 && (
+            <div style={S.galleryWrap}>
+              <div style={S.rowBetween}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#e6e8f2' }}>
+                  Uploaded Images ({images.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setImages([]); setStatus('Cleared all images') }}
+                  style={S.clearBtn}
+                >
+                  Clear All
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => { setImageDataUrl(''); setStatus('Image cleared') }}
-                style={S.clearBtn}
-              >
-                Clear Image
-              </button>
+              <div style={S.galleryGrid}>
+                {images.map((src, idx) => (
+                  <div key={idx} style={S.thumbCard}>
+                    <img src={src} alt={`Uploaded ${idx + 1}`} style={S.thumb} />
+                    <button
+                      type="button"
+                      onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Remove image"
+                      style={S.removeBadge}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </section>
@@ -272,8 +292,8 @@ export default function AdminPanel() {
           <input
             id="density-range"
             type="range"
-            min={24000}
-            max={60000}
+            min={20000}
+            max={56000}
             step={3000}
             value={density}
             onChange={(e) => setDensity(Number(e.target.value))}
@@ -299,19 +319,20 @@ export default function AdminPanel() {
 
 const S = {
   page: {
-    minHeight: '100vh',
+    height: '100vh',
+    overflowY: 'auto',
     background: 'radial-gradient(circle at top, #17122b 0%, #050711 70%)',
     color: '#eef0f8',
     fontFamily: 'Manrope, system-ui, sans-serif',
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    padding: '28px 16px',
+    padding: '28px 16px 48px',
     boxSizing: 'border-box',
   },
   card: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 700,
     background: 'rgba(14, 16, 28, 0.88)',
     border: '1px solid rgba(255, 255, 255, 0.1)',
     borderRadius: 18,
@@ -371,7 +392,7 @@ const S = {
   dropzone: {
     border: '1.5px dashed rgba(255,255,255,0.22)',
     borderRadius: 12,
-    padding: '26px 16px',
+    padding: '24px 16px',
     textAlign: 'center',
     cursor: 'pointer',
     background: 'rgba(255,255,255,0.02)',
@@ -418,26 +439,47 @@ const S = {
     fontWeight: 600,
     cursor: 'pointer',
   },
-  previewRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 10,
-    background: 'rgba(255,255,255,0.04)',
+  galleryWrap: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    background: 'rgba(255,255,255,0.03)',
     border: '1px solid rgba(255,255,255,0.08)',
   },
-  thumb: {
-    width: 52,
-    height: 52,
-    objectFit: 'contain',
+  galleryGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))',
+    gap: 10,
+    marginTop: 10,
+  },
+  thumbCard: {
+    position: 'relative',
+    aspectRatio: '1',
     borderRadius: 8,
     background: '#050711',
-    border: '1px solid rgba(255,255,255,0.1)',
+    border: '1px solid rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+  },
+  thumb: { width: '100%', height: '100%', objectFit: 'contain' },
+  removeBadge: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 20,
+    height: 20,
+    borderRadius: '50%',
+    border: 'none',
+    background: 'rgba(255, 60, 100, 0.88)',
+    color: '#fff',
+    fontSize: 13,
+    lineHeight: 1,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   clearBtn: {
-    padding: '7px 11px',
+    padding: '5px 10px',
     borderRadius: 8,
     border: '1px solid rgba(255,100,120,0.35)',
     background: 'rgba(255,100,120,0.12)',
