@@ -257,7 +257,7 @@ export default function CustomFloralDisplay({ config }) {
     const dir = pAhead.clone().sub(pStart).setY(0).normalize()
     const tx = pStart.x + dir.x * 32.0
     const tz = pStart.z + dir.z * 32.0
-    const y = heightAt(pStart.x, pStart.z) + 7.8
+    const y = heightAt(pStart.x, pStart.z) + 8.6
     const yaw = Math.atan2(pStart.x - tx, pStart.z - tz)
     return { pos: [tx, y, tz], rotY: yaw }
   }, [])
@@ -329,7 +329,7 @@ export default function CustomFloralDisplay({ config }) {
     }
 
     const textCount = hasText ? (hasImgs ? Math.round(total * 0.24) : total) : 0
-    const textY = hasImgs ? minImgY - 3.6 : 0.0
+    const textY = hasImgs ? minImgY - 1.6 : 0.0
     const textPts = hasText ? sampleText3D(config.text, textCount, textY, hasImgs ? 26.0 : 30.0, rng) : []
 
     const pts = [...allImgPts, ...textPts]

@@ -91,7 +91,7 @@ export default function CameraDirector() {
         const dx = e.clientX - s.drag.x, dy = e.clientY - s.drag.y
         s.moved = Math.max(s.moved, Math.hypot(dx, dy))
         s.yawT = s.drag.yaw - dx * 0.004
-        s.pitchT = THREE.MathUtils.clamp(s.drag.pitch - dy * 0.003, -0.5, 0.45)
+        s.pitchT = THREE.MathUtils.clamp(s.drag.pitch + dy * 0.003, -0.5, 0.45)
         s.lastInput = live.time
         el.style.cursor = 'grabbing'
         return
@@ -176,7 +176,7 @@ export default function CameraDirector() {
     s.cxS = damp(s.cxS, s.cx, 2, dt)
     s.cyS = damp(s.cyS, s.cy, 2, dt)
     s.yaw = damp(s.yaw, s.yawT - s.cxS * 0.22, 5, dt)
-    s.pitch = damp(s.pitch, s.pitchT + s.cyS * 0.1, 5, dt)
+    s.pitch = damp(s.pitch, s.pitchT - s.cyS * 0.1, 5, dt)
     windUniforms.uPointerOn.value = damp(windUniforms.uPointerOn.value, t - s.pointerT < 1.5 ? 1 : 0, 3, dt)
 
     // path pose
