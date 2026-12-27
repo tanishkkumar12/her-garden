@@ -110,9 +110,9 @@ function createFlowerAndLeafAtlas() {
   return tex
 }
 
-/** Fast, aspect-preserving 3D sampler placed at (xOffset, yCenter) */
+/** Full-HD single-layer 3D sampler placed at (xOffset, yCenter) */
 function sampleImage3D(imgEl, targetBudget, xOffset, yCenter, maxWorldSpan, rng) {
-  const MAX_S = 100
+  const MAX_S = 220
   const iw = imgEl.naturalWidth || imgEl.width || MAX_S
   const ih = imgEl.naturalHeight || imgEl.height || MAX_S
   const fit = MAX_S / Math.max(iw, ih)
@@ -141,8 +141,6 @@ function sampleImage3D(imgEl, targetBudget, xOffset, yCenter, maxWorldSpan, rng)
           r: data[idx] / 255,
           g: data[idx + 1] / 255,
           b: data[idx + 2] / 255,
-          nx: (x / cw - 0.5) * 2,
-          ny: (y / ch - 0.5) * 2,
         })
       }
     }
@@ -155,27 +153,24 @@ function sampleImage3D(imgEl, targetBudget, xOffset, yCenter, maxWorldSpan, rng)
   for (let i = 0; i < raw.length && pts.length < targetBudget; i += step) {
     const p = raw[i]
     const lum = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b
-    const isLeaf = rng() < 0.05
+    const isLeaf = rng() < 0.04
     const tile = isLeaf ? 12 + Math.floor(rng() * 4) : Math.floor(rng() * 12)
     const col = new THREE.Color(p.r, p.g, p.b)
     if (isLeaf) {
-      col.lerp(new THREE.Color('#2d8a34'), 0.35)
-    } else {
-      col.offsetHSL((rng() - 0.5) * 0.006, 0.04, (rng() - 0.5) * 0.02)
+      col.lerp(new THREE.Color('#2d8a34'), 0.3)
     }
 
-    const radial = Math.max(0, 1 - (p.nx * p.nx + p.ny * p.ny) * 0.45)
-    const side = rng() < 0.5 ? 1 : -1
-    const depth = side * (0.4 + 1.1 * radial + 0.7 * lum) + (rng() - 0.5) * 0.15
+    // Single clean 3D relief layer (no double front/back layer)
+    const depth = lum * 0.35
 
-    const baseScale = Math.max(0.28, cellSize * Math.sqrt(step) * 2.0)
+    const baseScale = Math.max(0.11, cellSize * Math.sqrt(step) * 1.18)
     pts.push({
-      x: p.x + (rng() - 0.5) * cellSize * 0.35,
-      y: p.y + (rng() - 0.5) * cellSize * 0.35,
+      x: p.x + (rng() - 0.5) * cellSize * 0.15,
+      y: p.y + (rng() - 0.5) * cellSize * 0.15,
       z: depth,
       col,
       tile,
-      scale: isLeaf ? baseScale * (0.78 + rng() * 0.18) : baseScale * (0.95 + rng() * 0.22),
+      scale: isLeaf ? baseScale * 0.8 : baseScale * (0.95 + rng() * 0.12),
     })
   }
   return { pts, worldH }
@@ -422,7 +417,7 @@ export default function CustomFloralDisplay({ config }) {
           base.y += cos(uTime * 1.2 + seed * 15.0) * (0.015 + 0.25 * lift);
 
           float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + seed * 24.0);
-          vGlow = 1.0 + uNight * (1.2 + 0.25 * pulse) + 0.25 * lift;
+          vGlow = 1.0 + uNight * (0.55 + 0.18 * pulse) + 0.2 * lift;
           vCol = aCol;
 
           float sc = aMeta.y * (0.85 + 0.15 * settle + 1.15 * lift);

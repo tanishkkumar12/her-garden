@@ -52,7 +52,7 @@ export function imageElementToDataUrl(img, maxDim = 240) {
   return c.toDataURL('image/png')
 }
 
-export function fileToDataUrl(file, maxDim = 180) {
+export function fileToDataUrl(file, maxDim = 260) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(new Error('Failed to read file'))
@@ -66,7 +66,7 @@ export function fileToDataUrl(file, maxDim = 180) {
   })
 }
 
-export function urlToDataUrl(url, maxDim = 180) {
+export function urlToDataUrl(url, maxDim = 260) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
