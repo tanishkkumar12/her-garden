@@ -153,17 +153,19 @@ function sampleImage3D(imgEl, targetBudget, xOffset, yCenter, maxWorldSpan, rng)
   for (let i = 0; i < raw.length && pts.length < targetBudget; i += step) {
     const p = raw[i]
     const lum = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b
-    const isLeaf = rng() < 0.04
+    const isLeaf = rng() < 0.03
     const tile = isLeaf ? 12 + Math.floor(rng() * 4) : Math.floor(rng() * 12)
     const col = new THREE.Color(p.r, p.g, p.b)
     if (isLeaf) {
-      col.lerp(new THREE.Color('#2d8a34'), 0.3)
+      col.lerp(new THREE.Color('#2d8a34'), 0.25)
+    } else {
+      col.offsetHSL(0, 0.12, 0)
     }
 
     // Single clean 3D relief layer (no double front/back layer)
     const depth = lum * 0.35
 
-    const baseScale = Math.max(0.11, cellSize * Math.sqrt(step) * 1.18)
+    const baseScale = Math.max(0.14, cellSize * Math.sqrt(step) * 1.42)
     pts.push({
       x: p.x + (rng() - 0.5) * cellSize * 0.15,
       y: p.y + (rng() - 0.5) * cellSize * 0.15,
@@ -417,7 +419,8 @@ export default function CustomFloralDisplay({ config }) {
           base.y += cos(uTime * 1.2 + seed * 15.0) * (0.015 + 0.25 * lift);
 
           float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + seed * 24.0);
-          vGlow = 1.0 + uNight * (0.55 + 0.18 * pulse) + 0.2 * lift;
+          // Compensate for NightGrade's 0.16..0.32 darkening so image & text stay vivid and rich at night
+          vGlow = 1.0 + uNight * (1.85 + 0.25 * pulse) + 0.2 * lift;
           vCol = aCol;
 
           float sc = aMeta.y * (0.85 + 0.15 * settle + 1.15 * lift);
