@@ -164,7 +164,7 @@ const cardFrag = /* glsl */ `
   varying vec2 vUv; varying float vFog; varying float vShade; varying float vBack;
   void main() {
     vec4 t = texture2D(uMap, vUv);
-    if (t.a < 0.12) discard;
+    if (t.a < 0.45) discard;
     // crisp, anti-aliased cut-out edges (alpha-to-coverage with the composer's MSAA)
     float a = clamp((t.a - 0.5) / max(fwidth(t.a), 1e-4) + 0.5, 0.0, 1.0);
     vec3 c = t.rgb * uLight * vShade;

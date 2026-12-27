@@ -80,7 +80,7 @@ export default function NightFlowers({ count = 520, from = 0.185, to = 0.4 }) {
         void main(){
           vec4 ca = texture2D(uMap, vA), cb = texture2D(uMap, vB);
           vec4 c = mix(ca, cb, vOpen);
-          if (c.a < 0.03) discard;
+          if (c.a < 0.25) discard;
           vec3 col = c.rgb * mix(1.0, 0.8, uDusk);
           // at night the petals glow: white flowers softly, the bioluminescent ones strongly
           col *= 1.0 + uNight * vGlow * (0.35 + 0.65 * vOpen);

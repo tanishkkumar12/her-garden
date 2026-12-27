@@ -376,7 +376,7 @@ export default function CustomFloralDisplay({ config }) {
     g.instanceCount = n
 
     const material = new THREE.ShaderMaterial({
-      transparent: false,
+      transparent: true,
       depthWrite: true,
       side: THREE.DoubleSide,
       uniforms: {
@@ -438,8 +438,8 @@ export default function CustomFloralDisplay({ config }) {
         varying float vGlow;
         void main() {
           vec4 tex = texture2D(uAtlas, vUv);
-          if (tex.a < 0.35) discard;
-          gl_FragColor = vec4(tex.rgb * vCol * vGlow, 1.0);
+          if (tex.a < 0.6) discard;
+          gl_FragColor = vec4(tex.rgb * vCol * vGlow, smoothstep(0.6, 0.88, tex.a));
         }
       `,
     })

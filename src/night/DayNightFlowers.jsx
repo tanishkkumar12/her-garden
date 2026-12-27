@@ -80,7 +80,7 @@ export default function DayNightFlowers({ count = 950 + HERO * 2, from = 0.165, 
         void main(){
           vec4 d = texture2D(uMap, vA), n = texture2D(uMap, vB);
           vec4 c = mix(d, n, vT);
-          if (c.a < 0.35) discard;
+          if (c.a < 0.55) discard;
           vec3 day = d.rgb * vec3(1.04, 0.97, 0.88) * mix(1.0, 0.78, uDusk);       // warm golden-hour light on the real flowers
           vec3 night = n.rgb * (1.0 + uNight * 2.2 * vGlow);                       // the night twins glow through the moonlight grade
           vec3 col = mix(day, night, vT);
