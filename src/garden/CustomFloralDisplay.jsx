@@ -255,7 +255,7 @@ export default function CustomFloralDisplay({ config }) {
     const dir = pAhead.clone().sub(pStart).setY(0).normalize()
     const tx = pStart.x + dir.x * 32.0
     const tz = pStart.z + dir.z * 32.0
-    const y = heightAt(pStart.x, pStart.z) + 10.5
+    const y = heightAt(pStart.x, pStart.z) + 7.8
     const yaw = Math.atan2(pStart.x - tx, pStart.z - tz)
     return { pos: [tx, y, tz], rotY: yaw }
   }, [])
@@ -309,7 +309,7 @@ export default function CustomFloralDisplay({ config }) {
       const cols = Math.min(count, 3)
       const rows = Math.ceil(count / cols)
       // 10x bigger scale: 17m for single image, 12m-14m per image when multiple
-      const span = count === 1 ? (hasText ? 16.5 : 19.5) : count === 2 ? 13.5 : 11.5
+      const span = count === 1 ? (hasText ? 13.5 : 16.0) : count === 2 ? 11.0 : 9.5
       const gapX = span * 1.15
       const gapY = span * 1.12
 
