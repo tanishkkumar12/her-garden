@@ -321,7 +321,7 @@ export default function CustomFloralDisplay({ config }) {
         const itemsInRow = row === rows - 1 ? count - row * cols : cols
         // Centered symmetrically around middle (x = 0)
         const xOff = (col - (itemsInRow - 1) * 0.5) * gapX
-        const yOff = ((rows - 1) * 0.5 - row) * gapY + (hasText ? 2.2 : 0.0)
+        const yOff = ((rows - 1) * 0.5 - row) * gapY + (hasText ? 3.4 : 0.0)
         const res = sampleImage3D(imgEl, perImgBudget, xOff, yOff, span, rng)
         allImgPts.push(...res.pts)
         minImgY = Math.min(minImgY, yOff - res.worldH * 0.5)
@@ -329,7 +329,7 @@ export default function CustomFloralDisplay({ config }) {
     }
 
     const textCount = hasText ? (hasImgs ? Math.round(total * 0.24) : total) : 0
-    const textY = hasImgs ? minImgY - 1.6 : 0.0
+    const textY = hasImgs ? minImgY - 2.8 : 0.0
     const textPts = hasText ? sampleText3D(config.text, textCount, textY, hasImgs ? 26.0 : 30.0, rng) : []
 
     const pts = [...allImgPts, ...textPts]
